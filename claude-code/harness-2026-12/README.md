@@ -36,7 +36,7 @@
 4. 플러그인: Claude Code 첫 실행 때 `settings.json`의 마켓플레이스(hwpx, 365-skills, ponytail)를 받는다. 안 받아지면 `/plugin`에서 직접 설치한다.
    - claude-mem은 `/plugin marketplace add thedotmack/claude-mem` 후 설치한다.
 5. 자리표시자 채우기
-   - `CLAUDE.md`: `<JIRA_SITE>`, `<JIRA_CLOUD_ID>`, `<MY_JIRA_ACCOUNT_ID>` (Jira를 안 쓰면 「티켓 기반 작업 원칙」 절을 통째로 지운다)
+   - `CLAUDE.md`: `<JIRA_SITE>`, `<JIRA_CLOUD_ID>`, `<MY_JIRA_ACCOUNT_ID>` (Jira를 안 쓰면 비워 둔다. 「티켓 기반 작업 원칙」 절은 Atlassian MCP가 연결된 세션에서만 적용된다)
    - `settings.json` env: `HWPX_AUTOMATION_WORKSPACE_ROOTS`
    - `global-memory/reference-orca-remote-session.md`: Orca 설치 경로
 
