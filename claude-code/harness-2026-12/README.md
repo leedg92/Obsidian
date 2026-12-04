@@ -53,14 +53,15 @@ git clone https://github.com/leedg92/Obsidian.git <볼트 경로>
    cp "$SRC/CLAUDE.md" "$SRC/settings.json" ~/.claude/
    cp -r "$SRC/personas" "$SRC/skills" "$SRC/global-memory" ~/.claude/
    ```
-3. MCP 서버 등록: `mcp-servers.json`의 서버를 `claude mcp add`로 하나씩 넣거나, `~/.claude.json`의 `mcpServers`에 붙여 넣는다.
+2. MCP 서버 등록: `mcp-servers.json`의 서버를 `claude mcp add`로 하나씩 넣거나, `~/.claude.json`의 `mcpServers`에 붙여 넣는다.
    - `magic`은 21st.dev API 키가 필요하다. `atlassian`은 개인 Atlassian 계정이 있을 때만 쓴다.
-4. 플러그인: Claude Code 첫 실행 때 `settings.json`의 마켓플레이스(hwpx, 365-skills, ponytail)를 받는다. 안 받아지면 `/plugin`에서 직접 설치한다.
+3. 플러그인: Claude Code 첫 실행 때 `settings.json`의 마켓플레이스(hwpx, 365-skills, ponytail)를 받는다. 안 받아지면 `/plugin`에서 직접 설치한다.
    - claude-mem은 `/plugin marketplace add thedotmack/claude-mem` 후 설치한다.
-5. 자리표시자 채우기
+4. 자리표시자 채우기
    - `CLAUDE.md`: `<JIRA_SITE>`, `<JIRA_CLOUD_ID>`, `<MY_JIRA_ACCOUNT_ID>` (Jira를 안 쓰면 비워 둔다. 「티켓 기반 작업 원칙」 절은 Atlassian MCP가 연결된 세션에서만 적용된다)
    - `settings.json` env: `HWPX_AUTOMATION_WORKSPACE_ROOTS`
    - `global-memory/reference-orca-remote-session.md`: Orca 설치 경로
+5. `jq` 설치(위험 명령 경고 훅이 쓴다): `sudo apt install jq`
 
 ## 알아둘 점
 
