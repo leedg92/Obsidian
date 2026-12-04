@@ -24,10 +24,32 @@
 
 ## 새 PC 설치
 
-1. Claude Code 설치 후 한 번 실행해 로그인한다.
-2. 파일 복사(WSL·Linux·macOS 기준)
+새 PC의 Claude Code에게 「`<볼트 경로>/claude-code/harness-2026-12/README.md`의 새 PC 설치 절차대로 세팅해줘」라고 하면 된다. 직접 해야 하는 건 프로그램 설치와 로그인뿐이다.
+
+### 1. 직접 할 것
+
+1. Git, Obsidian, Claude Code 설치. Claude Code는 한 번 실행해 로그인한다.
+2. GitHub 로그인. Obsidian Git 플러그인은 PC의 git 인증을 그대로 쓴다.
+   - Windows: Git for Windows에 들어 있는 Credential Manager가 첫 clone 때 브라우저 로그인 창을 띄운다.
+   - WSL에서 Windows 인증을 같이 쓰려면:
+     `git config --global credential.helper "/mnt/c/Program Files/Git/mingw64/bin/git-credential-manager.exe"`
+
+### 2. 볼트 받기
+
+```bash
+git clone https://github.com/leedg92/Obsidian.git <볼트 경로>
+```
+
+- Obsidian에서 「폴더를 볼트로 열기」로 `<볼트 경로>`를 연다.
+- 처음 열면 커뮤니티 플러그인을 켤지 묻는다. 「작성자 신뢰 및 플러그인 활성화」를 누르면 Obsidian Git(1분 자동 백업)과 Image Toolkit이 설정 그대로 켜진다.
+- `.obsidian/workspace*.json`(창 배치)은 PC마다 달라서 git에서 뺐다. 처음엔 빈 화면으로 열린다.
+- 볼트 git 커밋은 Obsidian(Windows git)에만 맡긴다. WSL git으로 보면 줄바꿈 차이 때문에 전 파일이 변경으로 보이니 WSL에서 커밋하지 않는다.
+
+### 3. Claude Code 하네스 복사
+
+1. 파일 복사(WSL·Linux·macOS 기준)
    ```bash
-   SRC=<이 폴더 경로>
+   SRC=<볼트 경로>/claude-code/harness-2026-12
    cp "$SRC/CLAUDE.md" "$SRC/settings.json" ~/.claude/
    cp -r "$SRC/personas" "$SRC/skills" "$SRC/global-memory" ~/.claude/
    ```
