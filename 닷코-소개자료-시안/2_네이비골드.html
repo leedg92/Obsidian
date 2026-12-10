@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 에이전트 기반 개발/업무 자동화 사례 소개</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Noto+Serif+KR:wght@500;600;700&family=DM+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+KR:wght@500&display=swap" rel="stylesheet">
+<style>
+/* === THEME (Signal: navy, cream, antique gold) === */
+:root {
+    --stage-bg: #11182c;
+    --slide-bg: #F0ECE3;
+    --navy: #1C2644;
+    --navy-alt: #232F55;
+    --cream: #F0ECE3;
+    --cream-alt: #E6E0D4;
+    --text-warm: #E2DCD0;
+    --muted-dark: #8A96A8;
+    --hint-dark: #5d6a80;
+    --ink: #1A2030;
+    --muted-light: #5A6270;
+    --hint-light: #8d939c;
+    --gold: #C8A870;
+    --gold-deep: #9c7c3f;
+    --border-dark: #2E3D5C;
+    --border-light: #CAC4B4;
+    --serif: 'Source Serif 4', 'Noto Serif KR', Georgia, serif;
+    --sans: 'DM Sans', 'Pretendard Variable', 'Pretendard', sans-serif;
+    --mono: 'IBM Plex Sans KR', 'IBM Plex Mono', monospace;
+    --mono-num: 'IBM Plex Mono', monospace;
+    --pad-x: 144px;
+    --pad-y: 60px;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* === VIEWPORT BASE (viewport-base.css, full) === */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+    .deck-controls {
+        display: none !important;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+
+/* === TYPE BASE === */
+.slide { font-family: var(--sans); word-break: keep-all; overflow-wrap: break-word; }
+.slide.dark { background: var(--navy); color: var(--text-warm); }
+.slide.light { background: var(--cream); color: var(--ink); }
+
+/* === GRID TEXTURE ON DARK SLIDES === */
+.slide.dark::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 80px 80px;
+    pointer-events: none;
+}
+
+/* === CHROME FRAME === */
+.frame { position: absolute; inset: var(--pad-y) var(--pad-x); display: grid; grid-template-rows: auto 1fr auto; }
+.chrome, .foot { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 17px; font-weight: 500; }
+.chrome { border-bottom: 1px solid var(--border-light); padding-bottom: 14px; color: var(--gold-deep); }
+.foot { border-top: 1px solid var(--border-light); padding-top: 14px; color: var(--hint-light); }
+.dark .chrome, .dark .foot { border-color: var(--border-dark); }
+.dark .chrome { color: var(--gold); }
+.dark .foot { color: var(--hint-dark); }
+.chrome .num, .foot .num { font-family: var(--mono-num); letter-spacing: 0.14em; }
+.foot .num { font-family: var(--mono); letter-spacing: 0; }
+.body { padding-top: 40px; display: flex; flex-direction: column; min-height: 0; }
+.rule { width: 36px; height: 1px; background: var(--gold); margin-bottom: 22px; }
+h2 { font-family: var(--serif); font-weight: 600; font-size: 52px; line-height: 1.25; }
+h2 em { font-style: normal; color: var(--gold-deep); }
+.dark h2 em { color: var(--gold); }
+h3 { font-family: var(--serif); font-weight: 600; font-size: 30px; line-height: 1.3; }
+.kick { font-family: var(--mono); font-size: 17px; color: var(--gold-deep); margin-bottom: 14px; }
+.dark .kick { color: var(--gold); }
+
+/* === REVEAL === */
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
+.slide.visible .reveal { opacity: 1; transform: none; }
+.slide.visible .d1 { transition-delay: .1s; }
+.slide.visible .d2 { transition-delay: .2s; }
+.slide.visible .d3 { transition-delay: .3s; }
+
+/* === SLIDE 1: COVER (chromeless) === */
+.cover .top { position: absolute; left: var(--pad-x); right: var(--pad-x); top: var(--pad-y); display: flex; justify-content: space-between; font-family: var(--mono); font-size: 17px; color: var(--gold); border-bottom: 1px solid var(--border-dark); padding-bottom: 14px; }
+.cover .top .num { font-family: var(--mono-num); letter-spacing: 0.14em; }
+.cover h1 { position: absolute; left: var(--pad-x); top: 300px; width: 1500px; font-family: var(--serif); font-weight: 700; font-size: 100px; line-height: 1.22; }
+.cover h1 em { font-style: normal; color: var(--gold); }
+.cover .rule { position: absolute; left: var(--pad-x); top: 268px; }
+.cover .lead { position: absolute; left: var(--pad-x); top: 600px; font-size: 38px; line-height: 1.6; color: var(--muted-dark); }
+.cover .lead em { font-family: var(--serif); font-style: normal; color: var(--gold); }
+.cover .meta { position: absolute; left: var(--pad-x); right: var(--pad-x); bottom: var(--pad-y); border-top: 1px solid var(--border-dark); padding-top: 18px; display: flex; justify-content: space-between; align-items: baseline; }
+.cover .meta .who { font-size: 26px; color: var(--text-warm); }
+.cover .meta .who b { font-family: var(--serif); font-weight: 600; font-size: 30px; margin-right: 10px; }
+.cover .meta .who span { color: var(--gold); margin: 0 14px; }
+.cover .meta .note { font-family: var(--mono); font-size: 17px; color: var(--muted-dark); }
+
+/* === SLIDE 4: FLOW ON CREAM === */
+.flow { margin-top: 40px; display: grid; grid-template-columns: 1fr 1.25fr 1.25fr 1.15fr; border-top: 1px solid var(--border-light); }
+.flow .col { padding: 26px 32px 22px; border-right: 1px solid var(--border-light); position: relative; }
+.flow .col:first-child { padding-left: 0; }
+.flow .col:last-child { border-right: none; padding-right: 0; }
+.flow .col .idx { font-family: 'Source Serif 4', serif; font-weight: 600; font-size: 40px; color: var(--gold-deep); line-height: 1; }
+.flow .col h3 { margin: 12px 0 18px; }
+.flow .col:not(:last-child)::after { content: "→"; position: absolute; right: -15px; top: 30px; width: 30px; text-align: center; background: var(--cream); color: var(--gold-deep); font-size: 26px; }
+.dash { list-style: none; }
+.dash li { position: relative; padding: 13px 0 13px 30px; font-size: 27px; line-height: 1.5; }
+.dash li::before { content: ""; position: absolute; left: 0; top: 33px; width: 16px; height: 1px; background: var(--gold-deep); }
+.dash li small { display: block; font-size: 21px; color: var(--muted-light); }
+.flow .agent-name { font-family: 'Source Serif 4', serif; font-weight: 700; font-size: 34px; margin-bottom: 8px; }
+.flow .aside { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-light); font-size: 22px; line-height: 1.55; color: var(--muted-light); }
+.loopbox { margin-top: auto; display: grid; grid-template-columns: 260px 1fr; border-top: 1px solid var(--gold-deep); border-bottom: 1px solid var(--border-light); padding: 26px 0; align-items: center; }
+.loopbox .lbl { font-family: var(--serif); font-weight: 600; font-size: 30px; color: var(--gold-deep); }
+.loopbox .lbl small { display: block; font-family: var(--mono); font-size: 16px; color: var(--muted-light); margin-top: 6px; }
+.loopbox p { font-size: 26px; line-height: 1.6; }
+.loopbox p em { font-family: var(--serif); font-style: normal; color: var(--gold-deep); font-weight: 600; }
+
+/* === SLIDE 8: METRICS ON CREAM === */
+.m-grid { margin-top: 36px; display: grid; grid-template-columns: 860px 1fr; gap: 0; flex: 1; min-height: 0; }
+.m-grid > div { padding-right: 56px; }
+.m-grid > div + div { padding: 0 0 0 56px; border-left: 1px solid var(--border-light); }
+.chart-h { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--border-light); padding-bottom: 12px; }
+.chart-h small { font-family: var(--mono); font-size: 16px; color: var(--muted-light); }
+.hbars { margin-top: 30px; }
+.hb { display: grid; grid-template-columns: 170px 1fr; align-items: center; padding: 40px 0; border-bottom: 1px solid var(--border-light); }
+.hb .cat { font-size: 26px; font-weight: 500; }
+.hb .cat small { display: block; font-family: var(--mono); font-size: 16px; color: var(--muted-light); margin-top: 4px; }
+.hb .track { position: relative; height: 84px; }
+.hb .fill { position: absolute; left: 0; top: 0; bottom: 0; background: #b9b3a5; }
+.hb.hi .fill { background: var(--gold); }
+.hb .val { position: absolute; top: 50%; transform: translateY(-50%); font-family: 'Source Serif 4', serif; font-weight: 600; font-size: 54px; color: var(--ink); padding-left: 18px; }
+.hb.hi .val { color: var(--gold-deep); }
+.axis { display: grid; grid-template-columns: 170px 1fr; font-family: var(--mono); font-size: 15px; color: var(--hint-light); margin-top: 8px; }
+.axis div:last-child { display: flex; justify-content: space-between; }
+table { width: 100%; border-collapse: collapse; font-size: 25px; margin-bottom: 40px; }
+th { font-family: var(--mono); font-size: 16px; font-weight: 500; color: var(--muted-light); text-align: left; padding: 10px 0; border-bottom: 1px solid var(--ink); }
+td { padding: 14px 0; border-bottom: 1px solid var(--border-light); }
+.n { text-align: right; width: 140px; font-family: 'Source Serif 4', serif; font-weight: 600; font-size: 32px; }
+th.n { font-family: var(--mono); font-size: 16px; font-weight: 500; }
+td.n.on { color: var(--gold-deep); }
+.m-grid h3 { margin-bottom: 8px; }
+.m-grid .dash li { font-size: 23px; padding: 7px 0 7px 30px; }
+.m-grid .dash li::before { top: 24px; }
+
+/* === SLIDE 9: PROGRESSION ON NAVY === */
+.s9 .lead { margin-top: 26px; font-size: 28px; line-height: 1.7; color: var(--muted-dark); }
+.s9 .lead em { font-family: var(--serif); font-style: normal; color: var(--gold); }
+.prog { margin-top: 48px; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--border-dark); }
+.prog .st { padding: 30px 40px 30px 0; border-right: 1px solid var(--border-dark); position: relative; }
+.prog .st + .st { padding-left: 48px; }
+.prog .st:last-child { border-right: none; }
+.prog .st:not(:last-child)::after { content: "→"; position: absolute; right: -18px; top: 120px; width: 36px; text-align: center; background: var(--navy); color: var(--gold); font-size: 30px; }
+.prog .lbl { font-family: var(--mono); font-size: 17px; color: var(--hint-dark); }
+.prog .score { font-family: 'Source Serif 4', serif; font-weight: 600; font-size: 140px; line-height: 1.1; color: var(--text-warm); margin: 10px 0 14px; }
+.prog .st.fin .score { color: var(--gold); }
+.prog .what { font-family: var(--serif); font-weight: 600; font-size: 32px; }
+.lesson { margin-top: auto; display: grid; grid-template-columns: 200px 1fr; border-top: 1px solid var(--gold); padding: 24px 0 8px; align-items: baseline; }
+.lesson .lbl { font-family: var(--serif); font-weight: 600; font-size: 30px; color: var(--gold); }
+.lesson p { font-size: 25px; line-height: 1.65; letter-spacing: -0.01em; color: var(--text-warm); }
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- === SLIDE 1: COVER === -->
+<section class="slide dark cover active">
+    <div class="top reveal"><span>사례 소개</span><span class="num">2026.12</span></div>
+    <div class="rule reveal d1"></div>
+    <h1 class="reveal d1">AI 에이전트 기반<br>개발/업무 자동화 <em>사례 소개</em></h1>
+    <p class="lead reveal d2">에이전트가 일하는 <em>환경을 설계</em>하고,<br>결과는 <em>수치로 검증</em>합니다</p>
+    <div class="meta reveal d3">
+        <div class="who"><b>이동근</b><span>|</span>백엔드 개발자 6년 9개월<span>|</span>2026.12</div>
+        <div class="note">회사/고객 정보는 일반화하거나 익명 처리했습니다</div>
+    </div>
+</section>
+
+<!-- === SLIDE 4: EXECUTION STRUCTURE === -->
+<section class="slide light">
+<div class="frame">
+    <div class="chrome reveal"><span>사례 1&nbsp;&nbsp;|&nbsp;&nbsp;사용 도구와 실행 구조</span><span class="num">04 / 12</span></div>
+    <div class="body">
+        <div class="rule reveal"></div>
+        <h2 class="reveal d1">맥락을 먼저 채우고, 실행은 <em>사람의 승인 범위</em> 안에서만</h2>
+        <div class="flow reveal d2">
+            <div class="col">
+                <div class="idx">01</div><h3>입력</h3>
+                <ul class="dash"><li>회의록 원문</li><li>메신저 대화</li><li>Jira 티켓</li><li>짧은 지시</li></ul>
+            </div>
+            <div class="col">
+                <div class="idx">02</div><h3>맥락 계층</h3>
+                <ul class="dash"><li>1. 팀 지식베이스(SoT)</li><li>2. 프로젝트 메모리</li><li>3. 세션 기록(claude-mem)</li><li>4. Jira 티켓</li></ul>
+                <p class="aside">근거가 없으면 추측하지 않고 질문</p>
+            </div>
+            <div class="col">
+                <div class="idx">03</div><h3>에이전트</h3>
+                <div class="agent-name">Claude Code</div>
+                <ul class="dash"><li>역할별 페르소나 5종<small>구현 / 검토 / 테스트 / 수정 / 이슈 분석</small></li><li>자작 스킬 6종</li></ul>
+            </div>
+            <div class="col">
+                <div class="idx">04</div><h3>실행 통제 계층</h3>
+                <ul class="dash"><li>지시 전 선실행 금지</li><li>결정 분기점에서만 확인</li><li>위험 명령 훅 경고</li><li>운영 반영은 사람이 실행</li></ul>
+            </div>
+        </div>
+        <div class="loopbox reveal d3">
+            <div class="lbl">피드백 루프<small>04 → 02</small></div>
+            <p>틀린 결과는 <em>"원인 / 규칙 / 적용 시점"</em> 형식의 규칙으로 남겨 다음 세션의 맥락 계층에 다시 들어갑니다</p>
+        </div>
+    </div>
+    <div class="foot reveal"><span>AI 에이전트 기반 개발/업무 자동화 사례 소개</span><span class="num">이동근</span></div>
+</div>
+</section>
+
+<!-- === SLIDE 8: METRICS === -->
+<section class="slide light">
+<div class="frame">
+    <div class="chrome reveal"><span>사례 2&nbsp;&nbsp;|&nbsp;&nbsp;성과와 측정 방법</span><span class="num">08 / 12</span></div>
+    <div class="body">
+        <div class="rule reveal"></div>
+        <h2 class="reveal d1">감이 아니라 <em>시험 세트와 격리 비교</em>로 측정했습니다</h2>
+        <div class="m-grid">
+            <div class="reveal d2">
+                <div class="chart-h"><h3>지식베이스 회귀 시험 정답률</h3><small>단위 %</small></div>
+                <div class="hbars">
+                    <div class="hb"><div class="cat">1회차<small>71건</small></div><div class="track"><div class="fill" style="width:calc(87% * 0.82)"></div><span class="val" style="left:calc(87% * 0.82)">87</span></div></div>
+                    <div class="hb"><div class="cat">2회차<small>34건</small></div><div class="track"><div class="fill" style="width:calc(76% * 0.82)"></div><span class="val" style="left:calc(76% * 0.82)">76</span></div></div>
+                    <div class="hb hi"><div class="cat">3회차<small>85건</small></div><div class="track"><div class="fill" style="width:calc(93% * 0.82)"></div><span class="val" style="left:calc(93% * 0.82)">93</span></div></div>
+                </div>
+            </div>
+            <div class="reveal d3">
+                <h3>하네스 ON/OFF 비교</h3>
+                <table>
+                    <tr><th>항목</th><th class="n">ON</th><th class="n">OFF</th></tr>
+                    <tr><td>정답 도달</td><td class="n on">4 / 5</td><td class="n">3 / 5</td></tr>
+                    <tr><td>평균 사용자 왕복</td><td class="n on">2.0</td><td class="n">3.0</td></tr>
+                    <tr><td>총비용</td><td class="n">$3.70</td><td class="n">$3.66</td></tr>
+                </table>
+                <h3>측정 방법</h3>
+                <ul class="dash">
+                    <li>헤드리스 실행으로 엔지니어 / 사용자역 / 채점역 3역할 자동 대화</li>
+                    <li>OFF는 worktree와 설정 폴더를 분리해 규칙, 메모리, 훅 차단</li>
+                    <li>모호한 현장 말투 질문 5개, 최대 6왕복</li>
+                    <li>틀린 답은 회차마다 그 자리에서 고침. 3회차 틀린 답 0건</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="foot reveal"><span>AI 에이전트 기반 개발/업무 자동화 사례 소개</span><span class="num">이동근</span></div>
+</div>
+</section>
+
+<!-- === SLIDE 9: FAILURE TO FIX === -->
+<section class="slide dark s9">
+<div class="frame">
+    <div class="chrome reveal"><span>측정 중 발견한 실패&nbsp;&nbsp;|&nbsp;&nbsp;검증과 복구</span><span class="num">09 / 12</span></div>
+    <div class="body">
+        <div class="rule reveal"></div>
+        <h2 class="reveal d1">오답의 원인은 모델이 아니라 <em>문서</em>였습니다</h2>
+        <p class="lead reveal d2">하네스 ON이 특정 업무 용어를 엉뚱한 기능으로 3번 연속 오답. 새로 지어낸 답이 아니라, <em>메모리에 잘못 기록된 귀속</em>을 그대로 재생한 것</p>
+        <div class="prog reveal d2">
+            <div class="st"><div class="lbl">정답 도달</div><div class="score">0 / 3</div><div class="what">잘못된 기록 그대로</div></div>
+            <div class="st"><div class="lbl">정답 도달</div><div class="score">1 / 2</div><div class="what">본문만 수정</div></div>
+            <div class="st fin"><div class="lbl">정답 도달</div><div class="score">2 / 2</div><div class="what">본문 + 인덱스 수정</div></div>
+        </div>
+        <div class="lesson reveal d3"><div class="lbl">교훈</div><p>문서를 고칠 때는 에이전트가 처음 읽는 인덱스까지 고쳐야 한다. 이후 같은 유형(코드 매핑 누락, 인접 개념 경계 부재, 잘못된 귀속)을 전수 점검</p></div>
+    </div>
+    <div class="foot reveal"><span>AI 에이전트 기반 개발/업무 자동화 사례 소개</span><span class="num">이동근</span></div>
+</div>
+</section>
+
+</main>
+</div>
+
+<script>
+/* === SLIDE CONTROLLER: stage scale, keyboard, touch, wheel === */
+class SlidePresentation {
+    constructor() {
+        this.slides = [...document.querySelectorAll('.slide')];
+        this.stage = document.getElementById('deckStage');
+        this.current = 0;
+        this.scale();
+        addEventListener('resize', () => this.scale());
+        addEventListener('keydown', (e) => {
+            if (['ArrowRight', 'ArrowDown', ' ', 'PageDown'].includes(e.key)) this.showSlide(this.current + 1);
+            if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) this.showSlide(this.current - 1);
+        });
+        let startX = null;
+        addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; });
+        addEventListener('touchend', (e) => {
+            if (startX === null) return;
+            const dx = e.changedTouches[0].clientX - startX;
+            if (Math.abs(dx) > 50) this.showSlide(this.current + (dx < 0 ? 1 : -1));
+            startX = null;
+        });
+        let locked = false;
+        addEventListener('wheel', (e) => {
+            if (locked) return;
+            locked = true;
+            setTimeout(() => { locked = false; }, 600);
+            this.showSlide(this.current + (e.deltaY > 0 ? 1 : -1));
+        });
+        this.showSlide(0);
+    }
+    scale() {
+        const f = Math.min(innerWidth / 1920, innerHeight / 1080);
+        this.stage.style.transform = `translate(${(innerWidth - 1920 * f) / 2}px, ${(innerHeight - 1080 * f) / 2}px) scale(${f})`;
+    }
+    showSlide(i) {
+        this.current = Math.max(0, Math.min(i, this.slides.length - 1));
+        this.slides.forEach((s, k) => {
+            s.classList.toggle('active', k === this.current);
+            s.classList.toggle('visible', k === this.current);
+        });
+    }
+}
+window.deck = new SlidePresentation();
+</script>
+</body>
+</html>
