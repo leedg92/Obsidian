@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 에이전트 기반 개발/업무 자동화 사례 소개</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* === THEME (drawing sheet: paper, ink, one signal green) === */
+:root {
+    --stage-bg: #d9d6cc;
+    --slide-bg: #F3F1EA;
+    --paper: #F3F1EA;
+    --paper-2: #E9E6DC;
+    --ink: #17211F;
+    --ink-2: #4A5552;
+    --ink-3: #848C88;
+    --line: #17211F;
+    --hair: #C9C5B8;
+    --sig: #0B6B50;
+    --sig-soft: #DCE9E2;
+    --sans: 'IBM Plex Sans KR', sans-serif;
+    --mono: 'IBM Plex Mono', 'IBM Plex Sans KR', monospace;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* === VIEWPORT BASE (viewport-base.css, full) === */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+    .deck-controls {
+        display: none !important;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+
+/* === TYPE BASE === */
+.slide { font-family: var(--sans); color: var(--ink); word-break: keep-all; overflow-wrap: break-word; }
+
+/* === DRAWING FRAME: outer border, zone ticks, title block === */
+.sheet { position: absolute; inset: 36px; border: 2px solid var(--line); }
+.sheet::before { content: ""; position: absolute; inset: 14px; border: 1px solid var(--line); pointer-events: none; }
+.zones-x { position: absolute; left: 14px; right: 14px; top: 0; height: 14px; display: flex; }
+.zones-x span { flex: 1; border-left: 1px solid var(--line); font-family: var(--mono); font-size: 10px; line-height: 14px; text-align: center; color: var(--ink-2); }
+.zones-x span:first-child { border-left: none; }
+.zones-y { position: absolute; top: 14px; bottom: 14px; left: 0; width: 14px; display: flex; flex-direction: column; }
+.zones-y span { flex: 1; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 10px; display: flex; align-items: center; justify-content: center; color: var(--ink-2); }
+.zones-y span:first-child { border-top: none; }
+.tblock { position: absolute; right: 14px; bottom: 14px; display: grid; grid-template-columns: 150px 260px 110px 150px; border-top: 1px solid var(--line); border-left: 1px solid var(--line); background: var(--paper); }
+.tblock div { border-right: 1px solid var(--line); padding: 8px 14px; font-size: 20px; font-weight: 500; }
+.tblock div:last-child { border-right: none; }
+.tblock small { display: block; font-family: var(--sans); font-size: 13px; color: var(--ink-3); font-weight: 400; }
+.content { position: absolute; left: 96px; right: 96px; top: 84px; bottom: 140px; display: flex; flex-direction: column; }
+
+/* === HEADER === */
+.sec { font-family: var(--sans); font-size: 20px; color: var(--sig); font-weight: 500; }
+.sec b { display: inline-block; background: var(--sig); color: var(--paper); padding: 2px 10px; margin-right: 14px; font-weight: 600; }
+h2 { font-size: 54px; font-weight: 700; line-height: 1.3; letter-spacing: -0.02em; margin-top: 18px; }
+
+/* === CALLOUT NUMBER === */
+.cn { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border: 2px solid var(--ink); border-radius: 50%; font-family: var(--mono); font-size: 18px; font-weight: 600; flex: none; }
+.cn.sig { border-color: var(--sig); color: var(--sig); }
+
+/* === REVEAL === */
+.reveal { opacity: 0; transform: translateY(16px); transition: opacity .6s var(--ease), transform .6s var(--ease); }
+.slide.visible .reveal { opacity: 1; transform: none; }
+.slide.visible .d1 { transition-delay: .1s; }
+.slide.visible .d2 { transition-delay: .2s; }
+.slide.visible .d3 { transition-delay: .3s; }
+
+/* === SLIDE 1: COVER === */
+.cover .sec { position: absolute; left: 96px; top: 96px; }
+.cover h1 { position: absolute; left: 96px; top: 230px; width: 1000px; font-size: 92px; font-weight: 700; line-height: 1.22; letter-spacing: -0.03em; }
+.cover .sub { position: absolute; left: 96px; top: 640px; padding-left: 28px; border-left: 4px solid var(--sig); font-size: 36px; font-weight: 500; line-height: 1.55; color: var(--ink); }
+.cover .note { position: absolute; left: 96px; bottom: 76px; font-family: var(--sans); font-size: 19px; color: var(--ink-3); }
+.cover .note::before { content: "※ "; }
+.schem { position: absolute; right: 120px; top: 170px; width: 600px; height: 620px; }
+.schem .b { position: absolute; left: 150px; width: 300px; height: 92px; border: 2px solid var(--ink); background: var(--paper); display: flex; align-items: center; gap: 18px; padding: 0 22px; font-size: 26px; font-weight: 600; }
+.schem .b.ctl { border-color: var(--sig); color: var(--sig); }
+.schem svg { position: absolute; inset: 0; width: 600px; height: 620px; }
+.schem .tag { position: absolute; left: 150px; top: 506px; font-family: var(--sans); font-size: 20px; font-weight: 600; color: var(--sig); }
+
+/* === SLIDE 4: FLOW DIAGRAM === */
+.diag { position: relative; margin-top: 44px; flex: 1; }
+.boxes { display: grid; grid-template-columns: 1fr 1.2fr 1.2fr 1.15fr; gap: 60px; position: relative; z-index: 1; }
+.box { border: 2px solid var(--ink); background: var(--paper); padding: 22px 26px 24px; position: relative; min-height: 400px; }
+.box.ctl { border-color: var(--sig); }
+.box .hd { display: flex; align-items: center; gap: 14px; padding-bottom: 14px; margin-bottom: 12px; border-bottom: 1px solid var(--hair); }
+.box .hd h3 { font-size: 31px; font-weight: 700; }
+.box.ctl .hd h3 { color: var(--sig); }
+.box ul { list-style: none; }
+.box li { font-size: 25px; line-height: 1.45; padding: 8px 0; }
+.box li .k { font-family: var(--mono); font-size: 19px; color: var(--ink-3); margin-right: 10px; }
+.box li small { display: block; font-size: 21px; color: var(--ink-2); }
+.box .tool { font-family: var(--mono); font-size: 30px; font-weight: 600; margin: 4px 0 6px; }
+.box .foot { margin-top: 14px; padding: 12px 14px; background: var(--paper-2); font-size: 22px; line-height: 1.45; font-weight: 500; }
+.box:not(:last-child)::after { content: ""; position: absolute; right: -62px; top: 52px; width: 58px; height: 2px; background: var(--ink); }
+.box:not(:last-child)::before { content: ""; position: absolute; right: -62px; top: 46px; border-left: 12px solid var(--ink); border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
+.loop-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 0; overflow: visible; }
+.loop-note { position: absolute; left: 0; right: 0; top: 560px; display: flex; align-items: center; gap: 18px; font-size: 25px; line-height: 1.5; }
+.loop-note .lbl { font-family: var(--sans); font-size: 19px; font-weight: 600; background: var(--sig); color: var(--paper); padding: 4px 12px; flex: none; }
+
+/* === SLIDE 8: METRICS === */
+.m { display: grid; grid-template-columns: 800px 1fr; gap: 80px; margin-top: 40px; flex: 1; }
+.panel-h { display: flex; align-items: center; gap: 14px; font-size: 27px; font-weight: 700; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+.panel-h small { margin-left: auto; font-family: var(--sans); font-size: 16px; font-weight: 400; color: var(--ink-3); }
+.vchart { position: relative; height: 430px; margin: 64px 0 0 64px; border-left: 1px solid var(--ink); border-bottom: 2px solid var(--ink); display: flex; align-items: flex-end; justify-content: space-around; }
+.vchart .g { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--hair); }
+.vchart .g span { position: absolute; left: -54px; top: -11px; font-family: var(--mono); font-size: 16px; color: var(--ink-3); width: 44px; text-align: right; }
+.vchart .bar { position: relative; width: 140px; background: repeating-linear-gradient(135deg, var(--ink) 0 2px, transparent 2px 9px); border: 2px solid var(--ink); border-bottom: none; }
+.vchart .bar.hi { background: var(--sig); border-color: var(--sig); }
+.vchart .bar .v { position: absolute; top: -58px; left: 0; right: 0; text-align: center; font-family: var(--mono); font-size: 42px; font-weight: 600; }
+.vchart .bar.hi .v { color: var(--sig); }
+.xlab { display: flex; justify-content: space-around; margin-left: 64px; margin-top: 12px; }
+.xlab div { width: 140px; text-align: center; font-size: 23px; font-weight: 600; }
+.xlab small { display: block; font-family: var(--mono); font-size: 17px; font-weight: 400; color: var(--ink-2); }
+table { width: 100%; border-collapse: collapse; margin: 6px 0 40px; }
+th { font-family: var(--sans); font-size: 16px; font-weight: 500; color: var(--ink-3); text-align: left; padding: 10px 0; border-bottom: 1px solid var(--hair); }
+td { font-size: 25px; padding: 13px 0; border-bottom: 1px solid var(--hair); }
+.n { text-align: right; width: 150px; font-family: var(--mono); font-weight: 600; word-spacing: -0.45em; }
+th.n { font-weight: 500; }
+td.on { color: var(--sig); }
+.method { list-style: none; margin-top: 8px; }
+.method li { display: flex; gap: 16px; align-items: flex-start; font-size: 24px; line-height: 1.5; padding: 9px 0; }
+.method .cn { width: 32px; height: 32px; font-size: 15px; margin-top: 2px; }
+
+/* === SLIDE 9: TEST LOG === */
+.lead9 { margin-top: 22px; font-size: 28px; line-height: 1.65; color: var(--ink-2); }
+.log { display: grid; grid-template-columns: repeat(3, 1fr); gap: 60px; margin-top: 64px; }
+.run { border: 2px solid var(--ink); position: relative; }
+.run.fin { border-color: var(--sig); }
+.run .rh { display: flex; justify-content: space-between; align-items: center; padding: 12px 22px; border-bottom: 1px solid var(--hair); font-family: var(--sans); font-size: 20px; font-weight: 500; color: var(--ink-2); }
+.run.fin .rh { background: var(--sig); color: var(--paper); border-bottom-color: var(--sig); }
+.run .sc { padding: 34px 26px 8px; font-family: var(--mono); font-size: 150px; word-spacing: -0.45em; font-weight: 600; line-height: 1.1; letter-spacing: -0.04em; }
+.run.fin .sc { color: var(--sig); }
+.run .ch { padding: 4px 26px 34px; font-size: 32px; font-weight: 700; }
+.run:not(:last-child)::after { content: ""; position: absolute; right: -62px; top: 50%; width: 58px; height: 2px; background: var(--ink); }
+.run:not(:last-child)::before { content: ""; position: absolute; right: -62px; top: calc(50% - 6px); border-left: 12px solid var(--ink); border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
+.lesson { margin-top: 64px; display: flex; gap: 22px; align-items: flex-start; border-left: 4px solid var(--sig); background: var(--sig-soft); padding: 20px 26px; }
+.lesson .lbl { font-family: var(--sans); font-size: 19px; font-weight: 600; color: var(--sig); flex: none; padding-top: 4px; }
+.lesson p { font-size: 25px; line-height: 1.6; }
+
+/* === PRINT: final state, exact colors, one slide per page === */
+@page { size: 1920px 1080px; margin: 0; }
+@media print {
+    .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+    html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* === SHARED CARD === */
+.card { border: 2px solid var(--ink); background: var(--paper); padding: 28px 32px; display: flex; flex-direction: column; }
+.card.ctl { border-color: var(--sig); }
+.card .hd { display: flex; align-items: center; gap: 14px; padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid var(--hair); }
+.card .hd h3 { font-size: 32px; font-weight: 700; }
+.card.ctl .hd h3 { color: var(--sig); }
+.card p { font-size: 26px; line-height: 1.55; color: var(--ink-2); }
+
+/* === SLIDE 2: OVERVIEW === */
+.cards3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px; margin-top: 56px; flex: 1; }
+.stat { margin-top: auto; padding-top: 24px; border-top: 2px solid var(--ink); font-family: var(--mono); font-size: 120px; font-weight: 600; line-height: 1.1; letter-spacing: -0.04em; word-spacing: -0.45em; color: var(--sig); }
+.stat-l { font-size: 25px; font-weight: 600; margin-top: 8px; }
+.stat-l small { display: block; font-size: 21px; font-weight: 400; color: var(--ink-3); margin-top: 4px; }
+
+/* === SLIDE 3: PROBLEMS (2x2) === */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 40px 48px; margin-top: 52px; flex: 1; }
+.grid2 .card p { font-size: 30px; }
+.diag { margin-top: 72px; }
+.box li { font-size: 27px; padding: 10px 0; }
+.log { margin-top: 80px; }
+
+/* === SLIDE 5: ROLES === */
+.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; margin-top: 52px; flex: 1; }
+.rlist { list-style: none; }
+.rlist li { display: flex; gap: 18px; align-items: flex-start; font-size: 26px; line-height: 1.5; padding: 14px 0; border-bottom: 1px solid var(--hair); }
+.rlist li:last-child { border-bottom: none; }
+.rlist .cn { width: 34px; height: 34px; font-size: 16px; margin-top: 3px; }
+.rlist b { color: var(--sig); font-weight: 700; margin-right: 6px; }
+
+/* === SLIDE 6: FAILURE TABLE === */
+.ftab { margin-top: 52px; display: grid; grid-template-columns: 430px 1fr 560px; border-top: 2px solid var(--ink); }
+.ftab > div { padding: 40px 28px; border-bottom: 1px solid var(--hair); font-size: 25px; line-height: 1.55; }
+.ftab > .th { font-size: 19px; font-weight: 600; color: var(--ink-3); padding: 14px 28px; border-bottom: 2px solid var(--ink); }
+.ftab > .th.fix { color: var(--sig); }
+.ftab .fl { font-weight: 700; font-size: 27px; display: flex; gap: 16px; align-items: flex-start; }
+.ftab .fl .cn { margin-top: 2px; }
+.ftab .ef { color: var(--ink-2); }
+.ftab .fx { background: var(--sig-soft); color: var(--ink); font-weight: 600; border-left: 4px solid var(--sig); }
+
+/* === SLIDE 7: KB FLOW === */
+.flow5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 44px; margin-top: 48px; }
+.step { border: 2px solid var(--ink); background: var(--paper); padding: 18px 22px 22px; position: relative; }
+.step:not(:last-child)::after { content: ""; position: absolute; right: -46px; top: 36px; width: 42px; height: 2px; background: var(--ink); }
+.step:not(:last-child)::before { content: ""; position: absolute; right: -46px; top: 30px; border-left: 12px solid var(--ink); border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
+.step .hd { display: flex; align-items: center; gap: 12px; font-size: 28px; font-weight: 700; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--hair); }
+.step p { font-size: 22px; line-height: 1.5; color: var(--ink-2); }
+.kb-low { display: grid; grid-template-columns: 1fr 520px; gap: 48px; margin-top: 44px; flex: 1; }
+.own { border: 2px solid var(--sig); padding: 24px 30px; display: flex; flex-direction: column; }
+.own .lbl { font-size: 20px; font-weight: 600; color: var(--sig); }
+.own .big { font-family: var(--mono); font-size: 112px; font-weight: 600; letter-spacing: -0.04em; word-spacing: -0.45em; color: var(--sig); line-height: 1.15; margin-top: 6px; }
+.own p { font-size: 23px; line-height: 1.5; color: var(--ink-2); margin-top: auto; }
+
+/* === SLIDE 10: SIDE CASES === */
+.side { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; margin-top: 52px; flex: 1; }
+.side .card .rlist li { font-size: 25px; padding: 10px 0; }
+.kpis { display: flex; gap: 0; margin-top: auto; border-top: 2px solid var(--ink); }
+.kpis > div { flex: 1; padding-top: 18px; }
+.kpis > div + div { border-left: 1px solid var(--hair); padding-left: 28px; }
+.kpis .v { font-family: var(--mono); font-size: 64px; font-weight: 600; color: var(--sig); word-spacing: -0.4em; letter-spacing: -0.03em; line-height: 1.15; }
+.kpis .v .u { font-family: var(--sans); font-size: 40px; font-weight: 700; }
+.kpis p { font-size: 21px; color: var(--ink-2); line-height: 1.4; }
+.pipe { list-style: none; }
+.pipe li { position: relative; border: 1px solid var(--ink); padding: 14px 20px; font-size: 25px; margin-bottom: 30px; background: var(--paper); }
+.pipe li:not(:last-child)::after { content: ""; position: absolute; left: 40px; bottom: -31px; height: 30px; border-left: 2px solid var(--ink); }
+.pipe li:not(:last-child)::before { content: ""; position: absolute; left: 34px; bottom: -32px; border-top: 10px solid var(--ink); border-left: 7px solid transparent; border-right: 7px solid transparent; }
+.pipe li.fin { border: 2px solid var(--sig); color: var(--sig); font-weight: 600; }
+
+/* === SLIDE 11: LIMITS === */
+.lim { margin-top: 52px; display: grid; grid-template-columns: 1fr 90px 1fr; border-top: 2px solid var(--ink); }
+.lim > div { padding: 40px 26px; border-bottom: 1px solid var(--hair); font-size: 27px; line-height: 1.5; display: flex; align-items: center; gap: 18px; }
+.lim > .th { font-size: 19px; font-weight: 600; color: var(--ink-3); padding: 14px 26px; border-bottom: 2px solid var(--ink); }
+.lim > .th.nx { color: var(--sig); }
+.lim .ar { justify-content: center; font-size: 30px; color: var(--sig); }
+.lim .nx { color: var(--ink); font-weight: 600; }
+.lim .lm { color: var(--ink-2); }
+
+/* === SLIDE 12: CLOSING === */
+.cover .gh { position: absolute; left: 96px; top: 800px; display: flex; gap: 18px; align-items: center; font-size: 28px; }
+.cover .gh .lbl { font-size: 20px; font-weight: 600; background: var(--sig); color: var(--paper); padding: 4px 12px; }
+.cover .gh span:last-child { color: var(--ink-2); }
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- === SLIDE 1: COVER === -->
+<section class="slide active" data-k="경력" data-v="백엔드 개발자 6년 9개월">
+    <div class="cover">
+        <p class="sec reveal"><b>사례 소개</b>AI 에이전트 기반 개발/업무 자동화</p>
+        <h1 class="reveal d1">AI 에이전트 기반<br>개발/업무 자동화<br>사례 소개</h1>
+        <p class="sub reveal d2">에이전트가 일하는 환경을 설계하고,<br>결과는 수치로 검증합니다</p>
+        <p class="note reveal d3">회사/고객 정보는 일반화하거나 익명 처리했습니다</p>
+        <div class="schem reveal d2">
+            <svg viewBox="0 0 600 620">
+                <g stroke="#17211F" stroke-width="2" fill="none"><path d="M300 92 V130"/><path d="M300 222 V260"/><path d="M300 352 V390"/></g>
+                <g fill="#17211F"><path d="M293 124 L300 136 L307 124 Z"/><path d="M293 254 L300 266 L307 254 Z"/><path d="M293 384 L300 396 L307 384 Z"/></g>
+                <path d="M450 436 H520 V176 H462" stroke="#0B6B50" stroke-width="2" stroke-dasharray="8 6" fill="none"/>
+                <path d="M468 169 L454 176 L468 183 Z" fill="#0B6B50"/>
+            </svg>
+            <div class="b" style="top:0"><span class="cn">1</span>입력</div>
+            <div class="b" style="top:130px"><span class="cn">2</span>맥락 계층</div>
+            <div class="b" style="top:260px"><span class="cn">3</span>에이전트</div>
+            <div class="b ctl" style="top:390px"><span class="cn sig">4</span>실행 통제 계층</div>
+            <span class="tag">피드백 루프 4 → 2</span>
+        </div>
+    </div>
+</section>
+
+<!-- === SLIDE 2: OVERVIEW === -->
+<section class="slide" data-v="개요">
+    <div class="content">
+        <p class="sec reveal"><b>개요</b>한눈에 보기</p>
+        <h2 class="reveal d1">사례 3건, 모두 직접 설계하고 매일 운영 중입니다</h2>
+        <div class="cards3 reveal d2">
+            <div class="card">
+                <div class="hd"><span class="cn">1</span><h3>개발 에이전트 실행 환경</h3></div>
+                <p>맥락 계층 + 실행 통제 계층으로<br>지시 해석부터 승인까지 설계</p>
+                <div class="stat">4 / 5</div>
+                <p class="stat-l">하네스 ON 정답 도달<small>OFF 3 / 5</small></p>
+            </div>
+            <div class="card">
+                <div class="hd"><span class="cn">2</span><h3>팀 지식베이스와 회귀 시험</h3></div>
+                <p>에이전트가 근거로만 답하도록<br>SoT를 MR로 관리하고 검증</p>
+                <div class="stat">93%</div>
+                <p class="stat-l">지식 회귀 시험 정답률<small>틀린 답 0건</small></p>
+            </div>
+            <div class="card">
+                <div class="hd"><span class="cn">3</span><h3>문서 업무 자동화</h3></div>
+                <p>Jira 실적 집계부터<br>hwpx 보고서 작성까지</p>
+                <div class="stat">5분</div>
+                <p class="stat-l">주간보고 작성 시간<small>기존 30분</small></p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- === SLIDE 3: PROBLEM === -->
+<section class="slide" data-v="사례 1">
+    <div class="content">
+        <p class="sec reveal"><b>사례 1</b>자동화 대상과 기존 방식</p>
+        <h2 class="reveal d1">에이전트는 코드는 읽지만, 코드 밖의 일은 모릅니다</h2>
+        <div class="grid2 reveal d2">
+            <div class="card"><div class="hd"><span class="cn">1</span><h3>코드 밖 지식 부재</h3></div><p>망 구성, 업무 용어, 기관 간 연계 흐름은 코드에 없어 틀린 전제로 답함</p></div>
+            <div class="card"><div class="hd"><span class="cn">2</span><h3>매 세션 같은 설명 반복</h3></div><p>회의록이나 메신저 내용을 줄 때마다 배경부터 다시 설명해야 함</p></div>
+            <div class="card"><div class="hd"><span class="cn">3</span><h3>묻기 전에 먼저 실행</h3></div><p>설계가 정해지기 전에 코드부터 고치거나, 위험 명령을 그대로 실행</p></div>
+            <div class="card"><div class="hd"><span class="cn">4</span><h3>같은 실수 재발</h3></div><p>지적한 내용이 다음 세션에 사라져 같은 오류가 반복</p></div>
+        </div>
+    </div>
+</section>
+
+<!-- === SLIDE 4: EXECUTION STRUCTURE === -->
+<section class="slide" data-v="사례 1">
+    <div class="content">
+        <p class="sec reveal"><b>사례 1</b>사용 도구와 실행 구조</p>
+        <h2 class="reveal d1">맥락을 먼저 채우고, 실행은 사람의 승인 범위 안에서만</h2>
+        <div class="diag reveal d2">
+            <svg class="loop-svg" id="loopSvg"></svg>
+            <div class="boxes">
+                <div class="box">
+                    <div class="hd"><span class="cn">1</span><h3>입력</h3></div>
+                    <ul><li>회의록 원문</li><li>메신저 대화</li><li>Jira 티켓</li><li>짧은 지시</li></ul>
+                </div>
+                <div class="box" id="boxCtx">
+                    <div class="hd"><span class="cn">2</span><h3>맥락 계층</h3></div>
+                    <ul><li><span class="k">1</span>팀 지식베이스(SoT)</li><li><span class="k">2</span>프로젝트 메모리</li><li><span class="k">3</span>세션 기록(claude-mem)</li><li><span class="k">4</span>Jira 티켓</li></ul>
+                    <p class="foot">근거가 없으면 추측하지 않고 질문</p>
+                </div>
+                <div class="box">
+                    <div class="hd"><span class="cn">3</span><h3>에이전트</h3></div>
+                    <p class="tool">Claude Code</p>
+                    <ul><li>역할별 페르소나 5종<small>구현 / 검토 / 테스트 / 수정 / 이슈 분석</small></li><li>자작 스킬 6종</li></ul>
+                </div>
+                <div class="box ctl" id="boxCtl">
+                    <div class="hd"><span class="cn sig">4</span><h3>실행 통제 계층</h3></div>
+                    <ul><li>지시 전 선실행 금지</li><li>결정 분기점에서만 확인</li><li>위험 명령 훅 경고</li><li>운영 반영은 사람이 실행</li></ul>
+                </div>
+            </div>
+            <div class="loop-note"><span class="lbl">피드백 루프 4 → 2</span><p>틀린 결과는 "원인 / 규칙 / 적용 시점" 형식의 규칙으로 남겨 다음 세션의 맥락 계층에 다시 들어갑니다</p></div>
+        </div>
+    </div>
+</section>
+
+<!-- === SLIDE 5: ROLES === -->
+<section class="slide" data-v="사례 1">
+    <div class="content">
+        <p class="sec reveal"><b>사례 1</b>에이전트와 사람의 역할, 개입 조건</p>
+        <h2 class="reveal d1">설계는 사람이 정하고, 에이전트는 묻고 짚고 제안합니다</h2>
+        <div class="cols2 reveal d2">
+            <div class="card">
+                <div class="hd"><span class="cn">A</span><h3>에이전트가 하는 일</h3></div>
+                <ul class="rlist">
+                    <li><span class="cn">1</span>원문(회의록, 메신저)을 맥락 계층과 대조해 요구사항으로 정리</li>
+                    <li><span class="cn">2</span>문제점 지적과 대안 제시, 설계 방향은 먼저 정하지 않음</li>
+                    <li><span class="cn">3</span>결정이 필요 없는 작업은 끝까지 진행, 사소한 보고로 끊지 않음</li>
+                    <li><span class="cn">4</span>작업 단위가 끝나면 새로 얻은 지식을 식별해 기록 여부를 제안</li>
+                </ul>
+            </div>
+            <div class="card ctl">
+                <div class="hd"><span class="cn sig">B</span><h3>사람이 개입하는 조건</h3></div>
+                <ul class="rlist">
+                    <li><span class="cn sig">1</span><span><b>설계 방향 선택</b>옵션이 둘 이상일 때</span></li>
+                    <li><span class="cn sig">2</span><span><b>외부 영향</b>DB, 인프라, 외부 API, 운영 배포</span></li>
+                    <li><span class="cn sig">3</span><span><b>산출물 범위</b>통합할지 나눌지</span></li>
+                    <li><span class="cn sig">4</span><span><b>지식 충돌</b>기존 지식과 새 입력이 다르면 자동으로 덮어쓰지 않고 사람이 판단</span></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- === SLIDE 6: FAILURES TO RULES === -->
+<section class="slide" data-v="사례 1">
+    <div class="content">
+        <p class="sec reveal"><b>사례 1</b>실패 사례와 복구</p>
+        <h2 class="reveal d1">실패는 지우지 않고, 재발 방지 규칙으로 바꿉니다</h2>
+        <div class="ftab reveal d2">
+            <div class="th">실패</div><div class="th">원인과 영향</div><div class="th fix">바꾼 규칙</div>
+            <div class="fl"><span class="cn">1</span>한 저장소에 세션 2개를 동시 실행</div>
+            <div class="ef">한 세션이 브랜치를 옮기면 다른 세션의 미커밋 변경이 stash로 빨려 들어감. 하루 4번 발생, 유실로 오판</div>
+            <div class="fx">저장소 1개에 세션 1개, 브랜치 작업은 git worktree로 격리</div>
+            <div class="fl"><span class="cn">2</span>서브에이전트가 규칙을 무시</div>
+            <div class="ef">하위 에이전트는 상위 규칙을 물려받지 않아 장황한 주석이 반복 유입(5회 이상 지적)</div>
+            <div class="fx">작업 위임 시 핵심 규칙을 프롬프트에 반드시 포함</div>
+            <div class="fl"><span class="cn">3</span>원격 화면 상태 확인 없이 입력</div>
+            <div class="ef">잠금 화면에 SQL이 입력되어 OS 암호 1회 실패. 연속 실패 시 계정 잠금 위험</div>
+            <div class="fx">입력 전 화면 캡처로 상태 확인, 암호 입력은 자동 재시도 금지</div>
+        </div>
+    </div>
+</section>
+
+<!-- === SLIDE 7: KNOWLEDGE BASE === -->
+<section class="slide" data-v="사례 2">
+    <div class="content">
+        <p class="sec reveal"><b>사례 2</b>실행 구조와 본인 범위</p>
+        <h2 class="reveal d1">팀 지식베이스: 에이전트가 틀리지 않게 하는 지도</h2>
+        <div class="flow5 reveal d2">
+            <div class="step"><div class="hd"><span class="cn">1</span>작성</div><p>onboard 스킬이 코드 스캔과 인터뷰로 초안 생성</p></div>
+            <div class="step"><div class="hd"><span class="cn">2</span>검수</div><p>GitLab MR 리뷰, lint가 코드 참조 실재 검사</p></div>
+            <div class="step"><div class="hd"><span class="cn">3</span>배포</div><p>세션 시작 훅이 로컬 지식을 자동 최신화</p></div>
+            <div class="step"><div class="hd"><span class="cn">4</span>사용</div><p>ask / analyze 스킬이 근거로만 답변</p></div>
+            <div class="step"><div class="hd"><span class="cn sig">5</span>보강</div><p>kb-check 스킬이 새 지식을 식별해 MR 제안</p></div>
+        </div>
+        <div class="kb-low reveal d3">
+            <div class="card">
+                <div class="hd"><span class="cn">Q</span><h3>넣기 전에 묻는 세 가지</h3></div>
+                <ul class="rlist">
+                    <li><span class="cn">1</span>처음 보는 개발자가 시스템과 붙을 때 알아야 하는가</li>
+                    <li><span class="cn">2</span>코드 지점(파일, 메서드, 분기 조건)으로 가리킬 수 있는가</li>
+                    <li><span class="cn">3</span>코드나 운영 데이터로 확인했는가, 아니면 미확인으로 표시</li>
+                </ul>
+            </div>
+            <div class="own">
+                <span class="lbl">본인 범위</span>
+                <div class="big">60 / 61</div>
+                <p>커밋 기준. 구조 설계, 스킬 4종, lint, 훅, 운영 규약 전체</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- === SLIDE 8: METRICS === -->
+<section class="slide" data-v="사례 2">
+    <div class="content">
+        <p class="sec reveal"><b>사례 2</b>성과와 측정 방법</p>
+        <h2 class="reveal d1">감이 아니라 시험 세트와 격리 비교로 측정했습니다</h2>
+        <div class="m">
+            <div class="reveal d2">
+                <div class="panel-h"><span class="cn">A</span>지식베이스 회귀 시험 정답률<small>단위 %</small></div>
+                <div class="vchart">
+                    <div class="g" style="bottom:100%"><span>100</span></div>
+                    <div class="g" style="bottom:75%"><span>75</span></div>
+                    <div class="g" style="bottom:50%"><span>50</span></div>
+                    <div class="g" style="bottom:25%"><span>25</span></div>
+                    <div class="bar" style="height:87%"><span class="v">87</span></div>
+                    <div class="bar" style="height:76%"><span class="v">76</span></div>
+                    <div class="bar hi" style="height:93%"><span class="v">93</span></div>
+                </div>
+                <div class="xlab"><div>1회차<small>71건</small></div><div>2회차<small>34건</small></div><div>3회차<small>85건</small></div></div>
+            </div>
+            <div class="reveal d3">
+                <div class="panel-h"><span class="cn">B</span>하네스 ON/OFF 비교</div>
+                <table>
+                    <tr><th>항목</th><th class="n">ON</th><th class="n">OFF</th></tr>
+                    <tr><td>정답 도달</td><td class="n on">4 / 5</td><td class="n">3 / 5</td></tr>
+                    <tr><td>평균 사용자 왕복</td><td class="n on">2.0</td><td class="n">3.0</td></tr>
+                    <tr><td>총비용</td><td class="n">$3.70</td><td class="n">$3.66</td></tr>
+                </table>
+                <div class="panel-h"><span class="cn">C</span>측정 방법</div>
+                <ul class="method">
+                    <li><span class="cn">1</span>헤드리스 실행으로 엔지니어 / 사용자역 / 채점역 3역할 자동 대화</li>
+                    <li><span class="cn">2</span>OFF는 worktree와 설정 폴더를 분리해 규칙, 메모리, 훅 차단</li>
+                    <li><span class="cn">3</span>모호한 현장 말투 질문 5개, 최대 6왕복</li>
+                    <li><span class="cn">4</span>틀린 답은 회차마다 그 자리에서 고침. 3회차 틀린 답 0건</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- === SLIDE 9: FAILURE TO FIX === -->
+<section class="slide" data-v="검증과 복구">
+    <div class="content">
+        <p class="sec reveal"><b>측정 중 발견한 실패</b>검증과 복구</p>
+        <h2 class="reveal d1">오답의 원인은 모델이 아니라 문서였습니다</h2>
+        <p class="lead9 reveal d2">하네스 ON이 특정 업무 용어를 엉뚱한 기능으로 3번 연속 오답. 새로 지어낸 답이 아니라, 메모리에 잘못 기록된 귀속을 그대로 재생한 것</p>
+        <div class="log reveal d2">
+            <div class="run"><div class="rh"><span>정답 도달</span><span>1</span></div><div class="sc">0 / 3</div><div class="ch">잘못된 기록 그대로</div></div>
+            <div class="run"><div class="rh"><span>정답 도달</span><span>2</span></div><div class="sc">1 / 2</div><div class="ch">본문만 수정</div></div>
+            <div class="run fin"><div class="rh"><span>정답 도달</span><span>3</span></div><div class="sc">2 / 2</div><div class="ch">본문 + 인덱스 수정</div></div>
+        </div>
+        <div class="lesson reveal d3"><span class="lbl">교훈</span><p>문서를 고칠 때는 에이전트가 처음 읽는 인덱스까지 고쳐야 한다. 이후 같은 유형(코드 매핑 누락, 인접 개념 경계 부재, 잘못된 귀속)을 전수 점검</p></div>
+    </div>
+</section>
+
+<!-- === SLIDE 10: SIDE CASES === -->
+<section class="slide" data-v="부가 사례">
+    <div class="content">
+        <p class="sec reveal"><b>부가 사례</b>업무 자동화와 직접 구현</p>
+        <h2 class="reveal d1">반복 문서는 스킬로, 원인 분석은 직접 구현으로</h2>
+        <div class="side reveal d2">
+            <div class="card">
+                <div class="hd"><span class="cn">A</span><h3>주간보고 자동 작성 스킬</h3></div>
+                <ul class="rlist">
+                    <li><span class="cn">1</span>Jira 지난주 실적 집계</li>
+                    <li><span class="cn">2</span>이번 주 계획 협의 후 티켓 생성</li>
+                    <li><span class="cn">3</span>팀 양식 hwpx 자동 작성</li>
+                    <li><span class="cn">4</span>팀원 보고서 취합, 분류 밖 항목은 경고</li>
+                </ul>
+                <div class="kpis">
+                    <div><div class="v">30<span class="u">분</span> → 5<span class="u">분</span></div><p>작성 시간, Jira 정리 동시 처리</p></div>
+                    <div><div class="v">18<span class="u">건</span></div><p>생성된 주간 보고서(18주)</p></div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="hd"><span class="cn">B</span><h3>로컬 LLM 로그 원인 분석기</h3></div>
+                <ul class="pipe">
+                    <li>당일 ERROR 로그 조회(ClickHouse)</li>
+                    <li>관련 소스 코드 매칭</li>
+                    <li>임베딩 검색(chromadb)</li>
+                    <li class="fin">로컬 LLM(ollama) 원인 분석</li>
+                </ul>
+                <div class="kpis"><div><div class="v">470<span class="u">줄</span></div><p>설계와 구현 전체, Python 약 470줄</p></div></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- === SLIDE 11: LIMITS === -->
+<section class="slide" data-v="한계">
+    <div class="content">
+        <p class="sec reveal"><b>정리</b>남은 한계와 다음 단계</p>
+        <h2 class="reveal d1">아직 부족한 것을 알고 있고, 다음 단계도 정해져 있습니다</h2>
+        <div class="lim reveal d2">
+            <div class="th">한계</div><div class="th"></div><div class="th nx">다음 단계</div>
+            <div class="lm"><span class="cn">1</span>작업 성공률과 개입 비율을 체계적으로 기록하지 않음</div><div class="ar">→</div><div class="nx">작업 단위 로그로 성공 / 수정 / 개입 비율 측정</div>
+            <div class="lm"><span class="cn">2</span>ON/OFF 비교 표본이 5문항으로 작음</div><div class="ar">→</div><div class="nx">회귀 시험 세트와 통합해 문항 확대, 정기 실행</div>
+            <div class="lm"><span class="cn">3</span>프롬프트 인젝션 대응이 규칙 수준</div><div class="ar">→</div><div class="nx">외부 문서 입력 격리와 실행 권한 분리</div>
+            <div class="lm"><span class="cn">4</span>단일 도구(Claude Code)에 의존</div><div class="ar">→</div><div class="nx">규칙과 지식을 도구 독립 형식으로 유지(현재 md, yaml)</div>
+        </div>
+    </div>
+</section>
+
+<!-- === SLIDE 12: CLOSING === -->
+<section class="slide" data-v="마무리">
+    <div class="cover">
+        <p class="sec reveal"><b>마무리</b>코드와 상세 설명</p>
+        <h1 class="reveal d1">사람은 목표와 판단에,<br>에이전트는 실행과 검증에</h1>
+        <div class="gh reveal d2"><span class="lbl">GitHub</span><span>(공개 저장소 주소 기입 예정)</span></div>
+    </div>
+</section>
+
+</main>
+</div>
+
+<script>
+/* === DRAWING FRAME: inject border, zone ticks and title block into every slide === */
+(function () {
+    const slides = document.querySelectorAll('.slide');
+    const total = String(slides.length).padStart(2, '0');
+    const zx = '12345678'.split('').map((z) => `<span>${z}</span>`).join('');
+    const zy = 'ABCD'.split('').map((z) => `<span>${z}</span>`).join('');
+    slides.forEach((s, i) => {
+        const key = s.dataset.k || '구분';
+        const page = String(i + 1).padStart(2, '0');
+        const sheet = document.createElement('div');
+        sheet.className = 'sheet';
+        sheet.innerHTML = `<div class="zones-x">${zx}</div><div class="zones-y">${zy}</div>` +
+            `<div class="tblock"><div><small>작성</small>이동근</div><div><small>${key}</small>${s.dataset.v}</div>` +
+            `<div><small>일자</small>2026.12</div><div><small>쪽</small>${page} / ${total}</div></div>`;
+        s.prepend(sheet);
+    });
+})();
+
+/* === SLIDE CONTROLLER: stage scale, keyboard, touch, wheel === */
+class SlidePresentation {
+    constructor() {
+        this.slides = [...document.querySelectorAll('.slide')];
+        this.stage = document.getElementById('deckStage');
+        this.current = 0;
+        this.scale();
+        addEventListener('resize', () => this.scale());
+        addEventListener('keydown', (e) => {
+            if (['ArrowRight', 'ArrowDown', ' ', 'PageDown'].includes(e.key)) this.showSlide(this.current + 1);
+            if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) this.showSlide(this.current - 1);
+        });
+        let startX = null;
+        addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; });
+        addEventListener('touchend', (e) => {
+            if (startX === null) return;
+            const dx = e.changedTouches[0].clientX - startX;
+            if (Math.abs(dx) > 50) this.showSlide(this.current + (dx < 0 ? 1 : -1));
+            startX = null;
+        });
+        let locked = false;
+        addEventListener('wheel', (e) => {
+            if (locked) return;
+            locked = true;
+            setTimeout(() => { locked = false; }, 600);
+            this.showSlide(this.current + (e.deltaY > 0 ? 1 : -1));
+        });
+        this.showSlide(0);
+    }
+    scale() {
+        const f = Math.min(innerWidth / 1920, innerHeight / 1080);
+        this.stage.style.transform = `translate(${(innerWidth - 1920 * f) / 2}px, ${(innerHeight - 1080 * f) / 2}px) scale(${f})`;
+    }
+    showSlide(i) {
+        this.current = Math.max(0, Math.min(i, this.slides.length - 1));
+        this.slides.forEach((s, k) => {
+            s.classList.toggle('active', k === this.current);
+            s.classList.toggle('visible', k === this.current);
+        });
+    }
+}
+window.deck = new SlidePresentation();
+
+/* === FEEDBACK LOOP PATH: dashed line from box 4 back to box 2 === */
+function drawLoop() {
+    const svg = document.getElementById('loopSvg');
+    const host = svg.parentElement;
+    const ctx = document.getElementById('boxCtx');
+    const ctl = document.getElementById('boxCtl');
+    const x1 = ctl.offsetLeft + ctl.offsetWidth / 2;
+    const x2 = ctx.offsetLeft + ctx.offsetWidth / 2;
+    const yTop = ctl.offsetTop + ctl.offsetHeight;
+    const yLow = yTop + 40;
+    svg.setAttribute('viewBox', `0 0 ${host.offsetWidth} ${host.offsetHeight}`);
+    document.querySelector('.loop-note').style.top = (yLow + 34) + 'px';
+    svg.innerHTML = `<path d="M${x1} ${yTop} V${yLow} H${x2} V${yTop + 14}" stroke="#0B6B50" stroke-width="2" stroke-dasharray="8 6" fill="none"/>` +
+        `<path d="M${x2 - 7} ${yTop + 14} L${x2} ${yTop + 2} L${x2 + 7} ${yTop + 14} Z" fill="#0B6B50"/>`;
+}
+drawLoop();
+document.fonts.ready.then(drawLoop);
+</script>
+</body>
+</html>
